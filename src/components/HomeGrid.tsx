@@ -1,6 +1,22 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { getPetDef, RARITY_COLORS } from '../data';
+import { getPetDef, RARITY_COLORS, MAX_MOOD } from '../data';
 import type { Pet } from '../store';
+
+function getMoodEmoji(mood: number): string {
+  if (mood >= 80) return '😊';
+  if (mood >= 60) return '🙂';
+  if (mood >= 40) return '😐';
+  if (mood >= 20) return '😕';
+  return '😢';
+}
+
+function getMoodColor(mood: number): string {
+  if (mood >= 80) return '#4caf50';
+  if (mood >= 60) return '#8bc34a';
+  if (mood >= 40) return '#ffc107';
+  if (mood >= 20) return '#ff9800';
+  return '#f44336';
+}
 
 interface Props {
   grid: (Pet | null)[];
@@ -117,6 +133,18 @@ export default function HomeGrid({ grid, onMerge, onSwap, newPetCell, mergeCell 
                   <span className={`pet-avatar ${isNew ? 'new-pet-anim' : ''}`}>{def.emoji}</span>
                   <span className={`pet-level badge-${def.rarity}`}>Lv.{pet.level}</span>
                   <span className="pet-name">{def.name}</span>
+                  <div className="pet-mood">
+                    <span className="pet-mood-emoji">{getMoodEmoji(pet.mood)}</span>
+                    <div className="pet-mood-bar-bg">
+                      <div
+                        className="pet-mood-bar-fill"
+                        style={{
+                          width: `${(pet.mood / MAX_MOOD) * 100}%`,
+                          background: getMoodColor(pet.mood),
+                        }}
+                      />
+                    </div>
+                  </div>
                 </>
               )}
 

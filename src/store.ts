@@ -1,6 +1,9 @@
+import { DEFAULT_MOOD, MAX_MOOD, MIN_MOOD } from './data';
+
 export interface Pet {
   id: string;
   level: number;
+  mood: number;
 }
 
 export interface GameState {
@@ -11,6 +14,7 @@ export interface GameState {
   lastCheckinDate: string | null;
   totalMerges: number;
   highestLevel: number;
+  feedInventory: Record<string, number>;
 }
 
 const STORAGE_KEY = 'pet-merge-save';
@@ -21,8 +25,12 @@ function makeId(): string {
   return `p${Date.now()}_${nextId++}`;
 }
 
-export function createPet(level: number): Pet {
-  return { id: makeId(), level };
+export function createPet(level: number, mood: number = DEFAULT_MOOD): Pet {
+  return { id: makeId(), level, mood: clampMood(mood) };
+}
+
+function clampMood(mood: number): number {
+  return Math.max(MIN_MOOD, Math.min(MAX_MOOD, mood));
 }
 
 function getTodayStr(): string {
@@ -43,7 +51,12 @@ function defaultState(): GameState {
     lastCheckinDate: null,
     totalMerges: 0,
     highestLevel: 1,
+    feedInventory: {},
   };
+}
+
+export function feedPet(pet: Pet, moodBoost: number): Pet {
+  return { ...pet, mood: clampMood(pet.mood + moodBoost) };
 }
 
 export function loadState(): GameState {
@@ -52,11 +65,24 @@ export function loadState(): GameState {
     if (raw) {
       const parsed = JSON.parse(raw) as GameState;
       if (parsed.grid && Array.isArray(parsed.grid) && parsed.grid.length === GRID_SIZE) {
-        return parsed;
+        const migrated = migrateState(parsed);
+        return migrated;
       }
     }
   } catch { /* ignore */ }
   return defaultState();
+}
+
+function migrateState(state: any): GameState {
+  const grid = state.grid.map((pet: any) => {
+    if (!pet) return null;
+    if (typeof pet.mood !== 'number') {
+      return { ...pet, mood: DEFAULT_MOOD };
+    }
+    return pet;
+  });
+  const feedInventory = state.feedInventory || {};
+  return { ...state, grid, feedInventory };
 }
 
 export function saveState(state: GameState): void {

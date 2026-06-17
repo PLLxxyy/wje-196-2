@@ -4,10 +4,10 @@ import Shop from './components/Shop';
 import Collection from './components/Collection';
 import Achievements from './components/Achievements';
 import HatchModal from './components/HatchModal';
-import { getPetDef, EGG_TYPES } from './data';
+import { getPetDef, EGG_TYPES, FEED_TYPES, MOOD_SELL_MULTIPLIER, MAX_MOOD } from './data';
 import type { Pet, GameState } from './store';
 import {
-  loadState, saveState, resetState, createPet,
+  loadState, saveState, resetState, createPet, feedPet,
   getEmptyCells, pickWeightedLevel,
 } from './store';
 
@@ -178,14 +178,59 @@ export default function App() {
     showToast(`领取成就奖励 +${reward} 金币`, 'gold');
   }, [state.unlockedAchievements, showToast]);
 
+  const getSellPrice = useCallback((pet: Pet): number => {
+    const def = getPetDef(pet.level);
+    const moodBonus = (pet.mood / MAX_MOOD) * MOOD_SELL_MULTIPLIER;
+    return Math.floor(def.value * (1 + moodBonus));
+  }, []);
+
   const handleSellPet = useCallback((idx: number) => {
     const pet = state.grid[idx];
     if (!pet) return;
     const def = getPetDef(pet.level);
+    const price = getSellPrice(pet);
     const newGrid = [...state.grid];
     newGrid[idx] = null;
-    updateGrid(newGrid, { gold: state.gold + def.value });
-    showToast(`出售 ${def.name} 获得 ${def.value} 金币`, 'gold');
+    updateGrid(newGrid, { gold: state.gold + price });
+    showToast(`出售 ${def.name} 获得 ${price} 金币`, 'gold');
+  }, [state, updateGrid, showToast, getSellPrice]);
+
+  const handleBuyFeed = useCallback((feedId: string) => {
+    const feed = FEED_TYPES.find(f => f.id === feedId);
+    if (!feed) return;
+    if (state.gold < feed.price) {
+      showToast('金币不足', 'info');
+      return;
+    }
+    const newInventory = { ...state.feedInventory };
+    newInventory[feedId] = (newInventory[feedId] || 0) + 1;
+    setState(prev => ({
+      ...prev,
+      gold: prev.gold - feed.price,
+      feedInventory: newInventory,
+    }));
+    showToast(`花费 ${feed.price} 金币购买了 ${feed.name}`, 'gold');
+  }, [state.gold, state.feedInventory, showToast]);
+
+  const handleFeedPet = useCallback((idx: number, feedId: string) => {
+    const pet = state.grid[idx];
+    if (!pet) return;
+    const feed = FEED_TYPES.find(f => f.id === feedId);
+    if (!feed) return;
+    if (!state.feedInventory[feedId] || state.feedInventory[feedId] <= 0) {
+      showToast('饲料不足', 'info');
+      return;
+    }
+    if (pet.mood >= MAX_MOOD) {
+      showToast('宠物心情已经满了', 'info');
+      return;
+    }
+    const newGrid = [...state.grid];
+    newGrid[idx] = feedPet(pet, feed.moodBoost);
+    const newInventory = { ...state.feedInventory };
+    newInventory[feedId] = newInventory[feedId] - 1;
+    updateGrid(newGrid, { feedInventory: newInventory });
+    showToast(`喂食成功！心情 +${feed.moodBoost}`, 'success');
   }, [state, updateGrid, showToast]);
 
   const handleReset = useCallback(() => {
@@ -196,8 +241,8 @@ export default function App() {
     }
   }, [showToast]);
 
-  // Sell mode: long press on pet
   const [sellMode, setSellMode] = useState(false);
+  const [feedMode, setFeedMode] = useState(false);
 
   const gridContent = tab === 'home' ? (
     <div className="page">
@@ -209,15 +254,21 @@ export default function App() {
         mergeCell={mergeCell}
       />
       <div className="grid-actions">
-        <button className="btn btn-outline" onClick={() => setSellMode(!sellMode)}>
+        <button className={`btn ${sellMode ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setSellMode(!sellMode); setFeedMode(false); }}>
           {sellMode ? '完成' : '💰 出售宠物'}
+        </button>
+        <button className={`btn ${feedMode ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setFeedMode(!feedMode); setSellMode(false); }}>
+          {feedMode ? '完成' : '🍖 喂食宠物'}
         </button>
         <button className="btn btn-outline" onClick={handleReset} style={{ color: 'var(--danger)' }}>
           🔄 重置
         </button>
       </div>
       {sellMode && (
-        <SellPanel grid={state.grid} onSell={handleSellPet} />
+        <SellPanel grid={state.grid} onSell={handleSellPet} getSellPrice={getSellPrice} />
+      )}
+      {feedMode && (
+        <FeedPanel grid={state.grid} feedInventory={state.feedInventory} onFeed={handleFeedPet} />
       )}
     </div>
   ) : null;
@@ -260,8 +311,10 @@ export default function App() {
           collected={state.collected}
           gold={state.gold}
           lastCheckinDate={state.lastCheckinDate}
+          feedInventory={state.feedInventory}
           onCheckin={handleCheckin}
           onBuyEgg={handleBuyEgg}
+          onBuyFeed={handleBuyFeed}
         />
       )}
       {tab === 'collection' && <Collection collected={state.collected} />}
@@ -286,7 +339,7 @@ export default function App() {
   );
 }
 
-function SellPanel({ grid, onSell }: { grid: (Pet | null)[], onSell: (idx: number) => void }) {
+function SellPanel({ grid, onSell, getSellPrice }: { grid: (Pet | null)[], onSell: (idx: number) => void, getSellPrice: (pet: Pet) => number }) {
   const petsWithIdx = grid
     .map((pet, idx) => ({ pet, idx }))
     .filter(x => x.pet !== null) as { pet: Pet; idx: number }[];
@@ -298,11 +351,12 @@ function SellPanel({ grid, onSell }: { grid: (Pet | null)[], onSell: (idx: numbe
   return (
     <div style={{ marginTop: '12px' }}>
       <div style={{ fontSize: '13px', color: 'var(--text-dim)', marginBottom: '8px' }}>
-        点击出售宠物，获得对应金币
+        点击出售宠物，心情越好售价越高
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
         {petsWithIdx.map(({ pet, idx }) => {
           const def = getPetDef(pet.level);
+          const price = getSellPrice(pet);
           return (
             <button
               key={pet.id}
@@ -310,11 +364,72 @@ function SellPanel({ grid, onSell }: { grid: (Pet | null)[], onSell: (idx: numbe
               style={{ padding: '8px 12px', fontSize: '13px' }}
               onClick={() => onSell(idx)}
             >
-              {def.emoji} Lv.{pet.level} +{def.value}💰
+              {def.emoji} Lv.{pet.level} +{price}💰
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function FeedPanel({ grid, feedInventory, onFeed }: { grid: (Pet | null)[], feedInventory: Record<string, number>, onFeed: (idx: number, feedId: string) => void }) {
+  const [selectedFeed, setSelectedFeed] = useState<string | null>(null);
+  const petsWithIdx = grid
+    .map((pet, idx) => ({ pet, idx }))
+    .filter(x => x.pet !== null) as { pet: Pet; idx: number }[];
+
+  if (petsWithIdx.length === 0) {
+    return <div className="hint-text">没有可喂食的宠物</div>;
+  }
+
+  const hasAnyFeed = FEED_TYPES.some(f => (feedInventory[f.id] || 0) > 0);
+
+  return (
+    <div style={{ marginTop: '12px' }}>
+      <div style={{ fontSize: '13px', color: 'var(--text-dim)', marginBottom: '8px' }}>
+        选择饲料，然后点击宠物喂食
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+        {FEED_TYPES.map(feed => {
+          const count = feedInventory[feed.id] || 0;
+          const isSelected = selectedFeed === feed.id;
+          return (
+            <button
+              key={feed.id}
+              className={`btn ${isSelected ? 'btn-primary' : 'btn-outline'}`}
+              style={{ padding: '8px 12px', fontSize: '13px', opacity: count > 0 ? 1 : 0.5 }}
+              onClick={() => count > 0 && setSelectedFeed(isSelected ? null : feed.id)}
+              disabled={count === 0}
+            >
+              {feed.emoji} {feed.name} x{count}
+            </button>
+          );
+        })}
+      </div>
+      {!hasAnyFeed && (
+        <div style={{ fontSize: '12px', color: 'var(--text-dim)', marginBottom: '8px' }}>
+          暂无饲料，快去商店购买吧～
+        </div>
+      )}
+      {selectedFeed && hasAnyFeed && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {petsWithIdx.map(({ pet, idx }) => {
+            const def = getPetDef(pet.level);
+            const moodPercent = Math.round((pet.mood / 100) * 100);
+            return (
+              <button
+                key={pet.id}
+                className="btn btn-outline"
+                style={{ padding: '8px 12px', fontSize: '13px' }}
+                onClick={() => onFeed(idx, selectedFeed)}
+              >
+                {def.emoji} 心情:{moodPercent}%
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

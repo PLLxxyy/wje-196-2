@@ -31,6 +31,27 @@ export const EGG_TYPES = [
   { id: 'legendary', name: '传说蛋', emoji: '🥚', price: 2000, desc: '可孵出 Lv.2~5 宠物', minLevel: 2, maxLevel: 5 },
 ];
 
+export interface FeedDef {
+  id: string;
+  name: string;
+  emoji: string;
+  price: number;
+  desc: string;
+  moodBoost: number;
+}
+
+export const FEED_TYPES: FeedDef[] = [
+  { id: 'basic', name: '普通饲料', emoji: '🥣', price: 20, desc: '提升 10 点心情', moodBoost: 10 },
+  { id: 'good', name: '优质饲料', emoji: '🍖', price: 60, desc: '提升 30 点心情', moodBoost: 30 },
+  { id: 'premium', name: '高级饲料', emoji: '🍗', price: 150, desc: '提升 60 点心情', moodBoost: 60 },
+  { id: 'deluxe', name: '豪华饲料', emoji: '🍰', price: 400, desc: '心情直接拉满', moodBoost: 100 },
+];
+
+export const MAX_MOOD = 100;
+export const MIN_MOOD = 0;
+export const MOOD_SELL_MULTIPLIER = 0.5;
+export const DEFAULT_MOOD = 50;
+
 export interface Achievement {
   id: string;
   name: string;

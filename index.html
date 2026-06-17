@@ -178,6 +178,32 @@
         white-space: nowrap;
       }
 
+      .pet-mood {
+        position: absolute;
+        bottom: 4px;
+        left: 4px;
+        right: 4px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .pet-mood-emoji {
+        font-size: 10px;
+        flex-shrink: 0;
+      }
+      .pet-mood-bar-bg {
+        flex: 1;
+        height: 4px;
+        background: rgba(0,0,0,0.4);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .pet-mood-bar-fill {
+        height: 100%;
+        border-radius: 2px;
+        transition: width 0.3s ease, background 0.3s ease;
+      }
+
       /* Rarity backgrounds */
       .rarity-common { background: rgba(158,158,158,0.15); border-color: rgba(158,158,158,0.3) !important; }
       .rarity-uncommon { background: rgba(102,187,106,0.15); border-color: rgba(102,187,106,0.3) !important; }

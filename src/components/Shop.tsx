@@ -1,12 +1,14 @@
 import React from 'react';
-import { PETS, getPetDef, RARITY_COLORS, EGG_TYPES } from '../data';
+import { PETS, getPetDef, RARITY_COLORS, EGG_TYPES, FEED_TYPES } from '../data';
 
 interface Props {
   collected: Record<number, boolean>;
   gold: number;
   lastCheckinDate: string | null;
+  feedInventory: Record<string, number>;
   onCheckin: () => void;
   onBuyEgg: (eggId: string) => void;
+  onBuyFeed: (feedId: string) => void;
 }
 
 const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'supreme'];
@@ -15,7 +17,7 @@ const RARITY_NAMES: Record<string, string> = {
   legendary: '传说', mythic: '神话', supreme: '至尊',
 };
 
-export default function Shop({ collected, gold, lastCheckinDate, onCheckin, onBuyEgg }: Props) {
+export default function Shop({ collected, gold, lastCheckinDate, feedInventory, onCheckin, onBuyEgg, onBuyFeed }: Props) {
   const today = new Date().toISOString().split('T')[0];
   const hasCheckedIn = lastCheckinDate === today;
 
@@ -59,6 +61,37 @@ export default function Shop({ collected, gold, lastCheckinDate, onCheckin, onBu
             </button>
           </div>
         ))}
+      </div>
+
+      {/* Feed Shop */}
+      <div className="shop-section">
+        <div className="shop-section-title">🍖 饲料店</div>
+        {FEED_TYPES.map(feed => {
+          const owned = feedInventory[feed.id] || 0;
+          return (
+            <div className="egg-card" key={feed.id}>
+              <div className="egg-icon">{feed.emoji}</div>
+              <div className="egg-info">
+                <div className="egg-name">{feed.name}</div>
+                <div className="egg-desc">{feed.desc}</div>
+                <div className="egg-price">
+                  <span>💰</span>
+                  <span>{feed.price}</span>
+                  <span style={{ marginLeft: '8px', color: 'var(--text-dim)', fontSize: '12px' }}>
+                    已有 x{owned}
+                  </span>
+                </div>
+              </div>
+              <button
+                className="btn btn-gold"
+                onClick={() => onBuyFeed(feed.id)}
+                disabled={gold < feed.price}
+              >
+                购买
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       {/* Sell Pets hint */}
