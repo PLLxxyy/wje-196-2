@@ -7,7 +7,7 @@ import HatchModal from './components/HatchModal';
 import { getPetDef, EGG_TYPES, FEED_TYPES, MOOD_SELL_MULTIPLIER, MAX_MOOD } from './data';
 import type { Pet, GameState } from './store';
 import {
-  loadState, saveState, resetState, createPet, feedPet,
+  loadState, saveState, resetState, createPet, feedPet, applyMoodDecay,
   getEmptyCells, pickWeightedLevel,
 } from './store';
 
@@ -31,6 +31,14 @@ export default function App() {
 
   // Persist state
   useEffect(() => { saveState(state); }, [state]);
+
+  // Mood decay timer (check every minute)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setState(prev => applyMoodDecay(prev));
+    }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Check achievements on state change
   useEffect(() => {
@@ -70,7 +78,9 @@ export default function App() {
     }
 
     const newLevel = fromPet.level + 1;
-    const newPet = createPet(newLevel);
+    const avgMood = Math.floor((fromPet.mood + toPet.mood) / 2);
+    const bonusMood = Math.min(MAX_MOOD, avgMood + 5);
+    const newPet = createPet(newLevel, bonusMood);
     const newGrid = [...state.grid];
     newGrid[fromIdx] = null;
     newGrid[toIdx] = newPet;
@@ -416,7 +426,7 @@ function FeedPanel({ grid, feedInventory, onFeed }: { grid: (Pet | null)[], feed
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {petsWithIdx.map(({ pet, idx }) => {
             const def = getPetDef(pet.level);
-            const moodPercent = Math.round((pet.mood / 100) * 100);
+            const moodPercent = Math.round((pet.mood / MAX_MOOD) * 100);
             return (
               <button
                 key={pet.id}

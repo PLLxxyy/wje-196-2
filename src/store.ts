@@ -1,4 +1,4 @@
-import { DEFAULT_MOOD, MAX_MOOD, MIN_MOOD } from './data';
+import { DEFAULT_MOOD, MAX_MOOD, MIN_MOOD, MOOD_DECAY_PER_HOUR, MOOD_DECAY_INTERVAL_MS } from './data';
 
 export interface Pet {
   id: string;
@@ -15,6 +15,7 @@ export interface GameState {
   totalMerges: number;
   highestLevel: number;
   feedInventory: Record<string, number>;
+  lastMoodDecayTime: number;
 }
 
 const STORAGE_KEY = 'pet-merge-save';
@@ -52,11 +53,42 @@ function defaultState(): GameState {
     totalMerges: 0,
     highestLevel: 1,
     feedInventory: {},
+    lastMoodDecayTime: Date.now(),
   };
 }
 
 export function feedPet(pet: Pet, moodBoost: number): Pet {
   return { ...pet, mood: clampMood(pet.mood + moodBoost) };
+}
+
+export function applyMoodDecay(state: GameState): GameState {
+  const now = Date.now();
+  const lastDecay = state.lastMoodDecayTime || now;
+  const elapsedMs = now - lastDecay;
+
+  if (elapsedMs < MOOD_DECAY_INTERVAL_MS) {
+    return state;
+  }
+
+  const hoursPassed = Math.floor(elapsedMs / MOOD_DECAY_INTERVAL_MS);
+  const totalDecay = hoursPassed * MOOD_DECAY_PER_HOUR;
+
+  if (totalDecay <= 0) {
+    return state;
+  }
+
+  const newGrid = state.grid.map(pet => {
+    if (!pet) return null;
+    return { ...pet, mood: clampMood(pet.mood - totalDecay) };
+  });
+
+  const newLastDecay = lastDecay + hoursPassed * MOOD_DECAY_INTERVAL_MS;
+
+  return {
+    ...state,
+    grid: newGrid,
+    lastMoodDecayTime: newLastDecay,
+  };
 }
 
 export function loadState(): GameState {
@@ -66,7 +98,8 @@ export function loadState(): GameState {
       const parsed = JSON.parse(raw) as GameState;
       if (parsed.grid && Array.isArray(parsed.grid) && parsed.grid.length === GRID_SIZE) {
         const migrated = migrateState(parsed);
-        return migrated;
+        const decayed = applyMoodDecay(migrated);
+        return decayed;
       }
     }
   } catch { /* ignore */ }
@@ -82,7 +115,8 @@ function migrateState(state: any): GameState {
     return pet;
   });
   const feedInventory = state.feedInventory || {};
-  return { ...state, grid, feedInventory };
+  const lastMoodDecayTime = state.lastMoodDecayTime || Date.now();
+  return { ...state, grid, feedInventory, lastMoodDecayTime };
 }
 
 export function saveState(state: GameState): void {

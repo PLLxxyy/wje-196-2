@@ -51,6 +51,8 @@ export const MAX_MOOD = 100;
 export const MIN_MOOD = 0;
 export const MOOD_SELL_MULTIPLIER = 0.5;
 export const DEFAULT_MOOD = 50;
+export const MOOD_DECAY_PER_HOUR = 5;
+export const MOOD_DECAY_INTERVAL_MS = 60 * 60 * 1000;
 
 export interface Achievement {
   id: string;

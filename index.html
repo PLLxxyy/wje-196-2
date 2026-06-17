@@ -204,6 +204,18 @@
         transition: width 0.3s ease, background 0.3s ease;
       }
 
+      .cell.mood-sad .pet-avatar { filter: saturate(0.6) brightness(0.9); }
+      .cell.mood-verysad .pet-avatar { filter: saturate(0.3) brightness(0.8); }
+      .cell.mood-happy .pet-avatar { filter: drop-shadow(0 0 4px rgba(255,215,0,0.4)); }
+
+      .cell.mood-verysad {
+        animation: sad-pulse 2s ease-in-out infinite;
+      }
+      @keyframes sad-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.85; }
+      }
+
       /* Rarity backgrounds */
       .rarity-common { background: rgba(158,158,158,0.15); border-color: rgba(158,158,158,0.3) !important; }
       .rarity-uncommon { background: rgba(102,187,106,0.15); border-color: rgba(102,187,106,0.3) !important; }

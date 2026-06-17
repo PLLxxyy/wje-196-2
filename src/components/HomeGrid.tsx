@@ -18,6 +18,13 @@ function getMoodColor(mood: number): string {
   return '#f44336';
 }
 
+function getMoodTier(mood: number): 'happy' | 'neutral' | 'sad' | 'verysad' {
+  if (mood >= 60) return 'happy';
+  if (mood >= 40) return 'neutral';
+  if (mood >= 20) return 'sad';
+  return 'verysad';
+}
+
 interface Props {
   grid: (Pet | null)[];
   onMerge: (fromIdx: number, toIdx: number) => void;
@@ -112,7 +119,9 @@ export default function HomeGrid({ grid, onMerge, onSwap, newPetCell, mergeCell 
           const def = pet ? getPetDef(pet.level) : null;
 
           let cellClass = 'cell';
-          if (pet) cellClass += ` has-pet rarity-${def!.rarity}`;
+          if (pet) {
+            cellClass += ` has-pet rarity-${def!.rarity} mood-${getMoodTier(pet.mood)}`;
+          }
           if (isDragOver) cellClass += ' drag-over';
 
           return (
